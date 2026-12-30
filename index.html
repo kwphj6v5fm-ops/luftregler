@@ -21,10 +21,11 @@ a{color:inherit}h1,h2,p{margin:0}img:not([src]){content:url("data:image/gif;base
 <style>
 header{grid-area:oben;display:flex;align-items:center;gap:12px;padding:2px 8px;min-height:48px}
 header h1{font-size:24px;font-weight:700;margin-right:auto;display:flex;gap:10px;align-items:center}header svg{height:32px}
-#blick{height:44px;border-radius:22px;border:0;background:var(--feld2);color:inherit;font:500 15px Outfit,system-ui,sans-serif;padding:0 14px}
+header select{height:44px;border-radius:22px;border:0;background:var(--feld2);color:inherit;font:500 15px Outfit,system-ui,sans-serif;padding:0 14px}
 </style>
 <header><h1><svg viewBox="0 0 120 150" aria-hidden="true"><path d="M34 78V34a8 8 0 0 1 16 0v32-46a8 8 0 0 1 16 0v46-40a8 8 0 0 1 16 0v44-28a8 8 0 0 1 16 0v52c0 30-14 46-38 46-20 0-28-10-36-26L10 88c-4-9 6-15 12-8z" fill="#ffd23f"/></svg>Luftregler</h1>
  <select id="blick" aria-label="Kamerabild"><option value="dunkel">Kamera abgedunkelt</option><option value="hand">Nur die Hand</option><option value="normal">Kamera normal</option></select>
+ <select id="stufe" aria-label="Erkennung"><option value="streng">Erkennung streng</option><option value="normal">Erkennung normal</option><option value="locker">Erkennung locker</option></select>
  <button class="knopf" id="gross-an">Bühne groß</button></header>
 <style>
 #seite{grid-area:listen;display:flex;flex-direction:column}
@@ -39,7 +40,7 @@ h2{font-size:18px;font-weight:700}
 .bild{width:48px;height:48px;border-radius:4px;flex:none;object-fit:cover;background:linear-gradient(135deg,var(--rot),#7b2d3b)}
 #trennen{color:var(--leise);font-size:14px;font-weight:500;min-height:44px}
 </style>
-<aside class="feld" id="seite"><div><h2>Deine Genres</h2><button id="bearbeiten" hidden>Auswählen</button></div>
+<aside class="feld" id="seite"><div><h2>Deine Playlists</h2><button id="bearbeiten" hidden>Auswählen</button></div>
  <p class="leise" id="leer" style="padding:4px 16px">Hier erscheinen deine Playlists, sobald Spotify verbunden ist.</p>
  <ul id="listen"></ul><button id="trennen" hidden>Spotify trennen</button></aside>
 <style>
@@ -47,12 +48,15 @@ h2{font-size:18px;font-weight:700}
 #buehne{flex:1;display:grid;grid-template-columns:minmax(0,1fr) clamp(76px,15%,130px);min-height:0}
 #kamera{position:relative;overflow:hidden}
 #kamera video,#kamera canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#effekt{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}#linien,#start,#status,#gross,#laut,#gesten,#meldung,#einrichten{z-index:2}#gesten,#meldung,#einrichten{position:relative}
+#listen select{margin:0 0 6px 40px;width:calc(100% - 48px);height:36px;border:0;border-radius:8px;background:var(--grund);color:inherit;font:14px Outfit,system-ui,sans-serif;padding:0 6px}
 [data-blick=dunkel] #video{filter:grayscale(1) contrast(1.1) brightness(.5);opacity:.55;mix-blend-mode:luminosity}
 [data-blick=hand] #video{opacity:0}
 #start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;text-align:center}
 #start svg{height:36%;max-height:180px}#start p{max-width:44ch;color:var(--leise)}
 #gross{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(38px,7vw,96px);font-weight:700;line-height:1;text-align:center;padding:16px;overflow-wrap:anywhere;text-shadow:0 4px 30px #000a;animation:rein .35s cubic-bezier(.2,1.4,.4,1)}
 @keyframes rein{from{transform:scale(.7);opacity:0}}
+#status{position:absolute;left:16px;bottom:14px;background:#120a0dd9;border-radius:18px;padding:7px 16px;font-weight:500;font-size:15px}#status.an{background:var(--sonne);color:#2a0d12;font-weight:600}
 #laut{position:relative;margin:16px 16px 16px 0;border-radius:12px;background:#0006;overflow:hidden;cursor:ns-resize;touch-action:none}
 #fuell{position:absolute;inset:0;background:linear-gradient(0deg,var(--rot),var(--sonne) 75%);background-attachment:local;transform-origin:bottom;transition:transform .12s linear}
 #laut.pause #fuell{filter:grayscale(.8) brightness(.6)}
@@ -72,6 +76,7 @@ code{background:var(--grund);color:var(--sonne);padding:4px 10px;border-radius:6
 #cid{flex:1 1 240px;height:48px;font:16px Outfit,system-ui,sans-serif;color:var(--text);background:var(--grund);border:2px solid var(--leise);border-radius:8px;padding:0 14px}
 </style>
 <main class="feld" id="mitte">
+ <canvas id="effekt" aria-hidden="true"></canvas>
  <button class="knopf" id="zurueck">Zurück</button>
  <p id="meldung" role="status"></p>
  <section id="einrichten"><h2>Mit Spotify verbinden</h2><p>Einmal einrichten, danach steuerst du mit der Hand.</p>
@@ -83,10 +88,10 @@ code{background:var(--grund);color:var(--sonne);padding:4px 10px;border-radius:6
   <div id="kamera"><video id="video" muted playsinline></video><canvas id="linien"></canvas>
    <div id="start"><svg viewBox="0 0 120 150" aria-hidden="true"><path d="M34 78V34a8 8 0 0 1 16 0v32-46a8 8 0 0 1 16 0v46-40a8 8 0 0 1 16 0v44-28a8 8 0 0 1 16 0v52c0 30-14 46-38 46-20 0-28-10-36-26L10 88c-4-9 6-15 12-8z" fill="#ffd23f"/></svg>
     <button class="knopf haupt" id="los">Kamera einschalten</button><p id="hinweis">Das Bild wird nur hier im Browser ausgewertet, nicht gespeichert und nicht verschickt.</p></div>
-   <div id="gross" hidden></div></div>
+   <div id="status" role="status" hidden></div><div id="gross" hidden></div></div>
   <div id="laut" role="slider" tabindex="0" aria-label="Lautstärke" aria-valuemin="0" aria-valuemax="100" aria-valuenow="40"><div id="fuell"></div><div><span id="zahl">40</span></div></div>
  </section>
- <ul id="gesten" hidden><li data-g="offen"><b>Offene Hand</b>hoch und runter: Lautstärke</li><li data-g="faust"><b>Faust</b>Pause und weiter</li><li data-g="zwei"><b>Zwei Finger</b>nächster Titel</li><li data-g="wisch"><b>Wischen</b>nächstes Genre</li></ul>
+ <ul id="gesten" hidden><li data-g="offen"><b>Offene Hand</b>kurz ruhig halten, dann hoch oder runter: Lautstärke</li><li data-g="faust"><b>Faust</b>Pause und weiter</li><li data-g="zwei"><b>Zwei Finger</b>nächster Titel</li><li data-g="wisch"><b>Wischen</b>nächste Playlist</li></ul>
 </main>
 <style>
 #jetzt{grid-area:jetzt;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
@@ -119,7 +124,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
 @media(max-width:1150px){.app{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"oben oben" "listen mitte" "leiste leiste"}#jetzt{display:none}}
 @media(max-width:760px){
  .app:not(.voll){height:auto;min-height:100dvh;grid-template:auto auto auto 1fr/minmax(0,1fr);grid-template-areas:"oben" "mitte" "listen" "leiste"}
- #buehne{height:56vh;flex:none}.voll #buehne{height:auto;flex:1}header{gap:8px}header h1{font-size:20px}header svg{height:26px}#blick{max-width:104px}header .knopf{padding:0 14px}
+ #buehne{height:56vh;flex:none}.voll #buehne{height:auto;flex:1}header{gap:8px}header h1{font-size:20px}header svg{height:26px}header{flex-wrap:wrap}header select{flex:1 1 40%;order:1}header .knopf{padding:0 14px}
  #gesten li{flex-basis:40%}#listen{max-height:none}
  footer{position:sticky;bottom:0;background:var(--grund);grid-template-columns:minmax(0,1fr) auto;gap:8px;align-self:end}.rechts,.zeit{display:none}#klein img{width:44px;height:44px}.tasten{gap:4px}
 }
@@ -129,7 +134,7 @@ input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radiu
  <div class="zeit"><span id="z1">0:00</span><input type="range" id="lauf" min="0" max="1000" value="0" aria-label="Stelle im Titel"><span id="z2">0:00</span></div></div>
  <div class="rechts"><button class="knopf" id="aus" hidden>Kamera aus</button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9zm13-1.5v9a5 5 0 0 0 0-9z"/></svg><input type="range" id="vol2" min="0" max="100" aria-label="Lautstärke"></div></footer>
 </div>
-<script src="gesten.js"></script>
+<script src="gesten.js?v=3"></script>
 <script>
 {
 const $=i=>document.getElementById(i), video=$('video'), cv=$('linien'), cx=cv.getContext('2d');
@@ -212,21 +217,28 @@ async function stand(){if(!marke)return;try{
   if(s.device?.supports_volume===false)melde('„'+s.device.name+'“ erlaubt keine Lautstärke von außen. Nimm Spotify Web oder die Desktop-App.');
   if(Date.now()-befehlZeit>1500&&s.context?.uri&&s.context.uri!==aktiv){aktiv=s.context.uri;zeigListen()}
 }catch(e){fehler(e)}}
-// Playlists = Genres
+// Playlists
 let listen=[], gewaehlt=speicher.lies('listen')||[], aktiv=null;
 async function ladeListen(){listen=[];for(let o=0;o<300;o+=50){const j=await api('/me/playlists?limit=50&offset='+o);listen.push(...j.items.filter(Boolean).map(p=>({name:p.name||'Ohne Namen',uri:p.uri,bild:bildAus(p.images,64),zahl:p.items?.total??p.tracks?.total})));if(!j.next)break}
   gewaehlt=gewaehlt.filter(u=>listen.some(p=>p.uri===u)); waehlen=!gewaehlt.length; zeigListen()}
 const auswahl=()=>listen.filter(p=>gewaehlt.includes(p.uri));
 let waehlen=false;
+// Look je Playlist: selbst gewählt oder aus dem Namen erraten
+const LOOKS={blitze:'Blitze',regen:'Regen',funken:'Funken',lichter:'Lichter',keiner:'Keiner'}, looks=speicher.lies('looks')||{};
+const errate=n=>/schranz|techno|tekk|hard ?(core|style)|rave|gabber|industrial|trance/i.test(n)?'blitze':/lo-?fi|chill|schlaf|sleep|regen|rain|relax|ruhig|jazz|fokus|focus|study/i.test(n)?'regen':/rock|metal|punk|grunge|bizkit|core\b/i.test(n)?'funken':'lichter';
+const lookJetzt=()=>{const p=listen.find(x=>x.uri===aktiv);return looks[aktiv]||(p?errate(p.name):'lichter')};
 function zeigListen(){
   $('bearbeiten').hidden=!listen.length;$('bearbeiten').textContent=waehlen?'Fertig':'Auswählen';
-  $('leer').hidden=!!listen.length&&!waehlen;$('leer').textContent=waehlen?'Hak die Playlists an, zwischen denen du wischen willst.':'Hier erscheinen deine Playlists.';
+  $('leer').hidden=!!listen.length&&!waehlen;$('leer').textContent=waehlen?'Hak die Playlists an, zwischen denen du wischen willst. Darunter wählst du den Look dazu.':'Hier erscheinen deine Playlists.';
   $('listen').replaceChildren(...(waehlen?listen:auswahl()).map(p=>{
     const l=document.createElement('li'),k=document.createElement(waehlen?'label':'button'),b=document.createElement(p.bild?'img':'span'),t=document.createElement('span'),n=document.createElement('span'),z=document.createElement('span');
     b.className='bild';if(p.bild){b.src=p.bild;b.alt='';b.loading='lazy'} n.textContent=p.name;n.className='eine';n.style.display='block';z.className='leise';z.textContent=p.zahl!=null?p.zahl+' Titel':'Playlist';t.append(n,z);
     if(waehlen){const c=document.createElement('input');c.type='checkbox';c.checked=gewaehlt.includes(p.uri);c.onchange=()=>{gewaehlt=c.checked?[...gewaehlt,p.uri]:gewaehlt.filter(u=>u!==p.uri);speicher.schreib('listen',gewaehlt)};k.append(c)}
     else{k.setAttribute('aria-pressed',p.uri===aktiv);k.onclick=()=>spieleListe(p)}
-    k.append(b,t);l.append(k);return l}))}
+    k.append(b,t);l.append(k);
+    if(waehlen){const f=document.createElement('select');f.setAttribute('aria-label','Look für '+p.name);f.append(new Option('Look automatisch: '+LOOKS[errate(p.name)],''),...Object.entries(LOOKS).map(([w,n])=>new Option('Look: '+n,w)));f.value=looks[p.uri]||'';
+      f.onchange=()=>{f.value?looks[p.uri]=f.value:delete looks[p.uri];speicher.schreib('looks',looks)};l.append(f)}
+    return l}))}
 $('bearbeiten').onclick=()=>{waehlen=!waehlen;zeigListen()};
 function spieleListe(p){const vorher=aktiv;aktiv=p.uri;spielt=true;befehlZeit=Date.now();zeigListen();zeigSpiel();befehl('/me/player/play','PUT',{context_uri:p.uri}).catch(e=>{aktiv=vorher;zeigListen();fehler(e)})}
 let grossBis=0;
@@ -256,6 +268,7 @@ setInterval(()=>{if(marke&&!document.hidden||strom)stand()},4000);
 zeigVol(vol);zeigSpiel();
 // Ansicht
 const app=$('app');const blick=b=>{app.dataset.blick=$('blick').value=b;speicher.schreib('blick',b)};blick(['dunkel','hand','normal'].includes(speicher.lies('blick'))?speicher.lies('blick'):'dunkel');$('blick').onchange=e=>blick(e.target.value);
+const stufe=v=>{$('stufe').value=v;erkenner.stelle(v);speicher.schreib('stufe',v)};$('stufe').onchange=e=>stufe(e.target.value);
 const voll=an=>{app.classList.toggle('voll',an);if(an)document.documentElement.requestFullscreen?.().catch(()=>{});else if(document.fullscreenElement)document.exitFullscreen()};
 $('gross-an').onclick=()=>voll(true);$('zurueck').onclick=()=>voll(false);document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)app.classList.remove('voll')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')voll(false)});
@@ -266,14 +279,18 @@ L.onkeydown=e=>{const d={ArrowUp:.05,ArrowRight:.05,ArrowDown:-.05,ArrowLeft:-.0
 let blitzBis={};
 const zeigGeste=g=>document.querySelectorAll('#gesten li').forEach(l=>l.classList.toggle('an',l.dataset.g===g||Date.now()<(blitzBis[l.dataset.g]||0)));
 function blitz(g){blitzBis[g]=Date.now()+900}
-const erkenner=new Gesten({vol:()=>vol,setVol,faust(){funken(70);umschalten();gross(spielt?'Weiter':'Pause')},zwei(){funken(30);weiter();gross('Nächster Titel')},wisch(d){funken(50,d);wisch(d)}});
+const erkenner=new Gesten({vol:()=>vol,setVol,faust(){funken(70);umschalten();gross(spielt?'Weiter':'Pause')},zwei(){funken(30);weiter();gross('Nächster Titel')},wisch(d){funken(50,d);wisch(d)},an(){funken(24)}});
 const K=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+stufe(['streng','normal','locker'].includes(speicher.lies('stufe'))?speicher.lies('stufe'):'normal');
+let wach=false, ladung=0;
 let ziel=null, hand=null, geste='keine', teile=[], spur=[], malt=false;
 const ruhig=matchMedia('(prefers-reduced-motion:reduce)');
 function ergebnis(r){
   if(!strom)return;
-  const h=r.landmarks[0]; if(cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight}
-  ziel=h||null;geste=erkenner.schritt(h,performance.now(),video.videoWidth/video.videoHeight);zeigGeste(geste);
+  if(cv.width!==video.videoWidth){cv.width=video.videoWidth;cv.height=video.videoHeight}
+  const e=erkenner.schritt(r.landmarks,performance.now(),video.videoWidth/video.videoHeight);
+  ziel=e.hand;geste=e.geste;wach=e.aktiv;ladung=e.ladung;zeigGeste(geste);
+  $('status').hidden=false;$('status').classList.toggle('an',wach);$('status').textContent=wach?'Aktiv':ladung>0?'Ruhig halten …':'Offene Hand ruhig hochhalten';
   if(!malt){malt=true;requestAnimationFrame(male)}}
 function funken(n,richtung=0){if(!hand||ruhig.matches)return;const m=hand[9];for(let i=0;i<n;i++){const w=Math.random()*6.283,v=2+Math.random()*7;teile.push({x:m.x,y:m.y,vx:Math.cos(w)*v-richtung*8,vy:Math.sin(w)*v,l:1,f:Math.random()<.5?'#ffd23f':'#ff5d47'})}}
 function male(){ // läuft mit der Bildrate des Bildschirms und gleitet zwischen den Messungen
@@ -283,11 +300,41 @@ function male(){ // läuft mit der Bildrate des Bildschirms und gleitet zwischen
   if(hand&&geste==='offen'&&!ruhig.matches)spur.push([4,8,12,16,20].map(i=>hand[i]));else spur.shift();if(spur.length>14)spur.shift();
   if(spur.length>1)for(let f=0;f<5;f++)for(let i=1;i<spur.length;i++){cx.globalAlpha=i/spur.length*.5;cx.strokeStyle='#ff5d47';cx.lineWidth=W/70*i/spur.length;cx.beginPath();cx.moveTo(spur[i-1][f].x,spur[i-1][f].y);cx.lineTo(spur[i][f].x,spur[i][f].y);cx.stroke()}
   cx.globalAlpha=1;
-  if(hand){const farbe=geste==='faust'?'#ff5d47':'#ffd23f',weg=()=>{cx.beginPath();for(const[a,b]of K){cx.moveTo(hand[a].x,hand[a].y);cx.lineTo(hand[b].x,hand[b].y)}cx.stroke()};
+  if(hand){const farbe=!wach?'#c9b2ad':geste==='faust'?'#ff5d47':'#ffd23f',weg=()=>{cx.beginPath();for(const[a,b]of K){cx.moveTo(hand[a].x,hand[a].y);cx.lineTo(hand[b].x,hand[b].y)}cx.stroke()};
+    if(!wach&&ladung>0){const m=hand[9];cx.strokeStyle='#ffd23f';cx.lineWidth=W/60;cx.beginPath();cx.arc(m.x,m.y,H*.2,-1.571,-1.571+6.283*ladung);cx.stroke()}
+    if(!wach)cx.filter='opacity(.55)';
     cx.strokeStyle=farbe;cx.globalAlpha=.16;cx.lineWidth=W/16;weg();cx.globalAlpha=.3;cx.lineWidth=W/32;weg();cx.globalAlpha=1;cx.lineWidth=W/90;weg();
-    cx.fillStyle='#fff4ec';for(const p of hand){cx.beginPath();cx.arc(p.x,p.y,W/115,0,7);cx.fill()}}
+    cx.fillStyle='#fff4ec';for(const p of hand){cx.beginPath();cx.arc(p.x,p.y,W/115,0,7);cx.fill()}cx.filter='none'}
   teile=teile.filter(t=>(t.l-=.022)>0);for(const t of teile){t.x+=t.vx;t.y+=t.vy;t.vx*=.96;t.vy=t.vy*.96+.12;cx.globalAlpha=t.l;cx.fillStyle=t.f;cx.beginPath();cx.arc(t.x,t.y,W/160*(1+t.l),0,7);cx.fill()}
   cx.globalAlpha=1;requestAnimationFrame(male)}
+// ---------- Looks ----------
+{const c=$('effekt'),x=c.getContext('2d');let T=[],look='',kraft=0,alt=0,blitz=0,naechster=0;const R=(a,b)=>a+Math.random()*(b-a);
+const neu={
+  regen:(W,H)=>({x:R(0,W),y:R(-H,H),v:R(.5,1.5)*H,l:R(.03,.1)*H,a:R(.15,.5),t:Math.random()<.25}),
+  funken:(W,H)=>({x:R(0,W),y:R(0,H),v:R(.12,.4)*H,s:R(-1,1),r:R(.8,3),p:R(0,6)}),
+  lichter:(W,H)=>({x:R(0,W),y:R(0,H),v:R(-.02,.02)*W,r:R(.04,.16)*H,p:R(0,6),a:R(.06,.2)}),
+  blitze:(W,H,i)=>({x:W*(.1+.2*i),p:i*1.3,v:R(.5,1)})};
+const anzahl={regen:110,funken:90,lichter:16,blitze:5,keiner:0};
+const mal={
+  regen(W,H,d){x.strokeStyle='#bcd6ff';x.fillStyle='#dbe8ff';for(const t of T){
+    if(t.t){t.y+=t.v*d*.06*(1+Math.sin(alt/700+t.x));x.globalAlpha=kraft*t.a*.8;x.beginPath();x.ellipse(t.x,t.y,H*.006,H*.009,0,0,7);x.fill();x.globalAlpha*=.35;x.fillRect(t.x-H*.0015,t.y-t.l,H*.003,t.l)} // Tropfen auf der Scheibe
+    else{t.y+=t.v*d;x.globalAlpha=kraft*t.a;x.lineWidth=H*.0022;x.beginPath();x.moveTo(t.x,t.y);x.lineTo(t.x-t.l*.12,t.y-t.l);x.stroke()}
+    if(t.y-t.l>H)Object.assign(t,neu.regen(W,H),{y:-H*.05})}},
+  funken(W,H,d){x.globalCompositeOperation='lighter';for(const t of T){t.y-=t.v*d;t.x+=Math.sin(alt/400+t.p)*t.s*H*.12*d;const h=Math.max(0,t.y/H);x.globalAlpha=kraft*Math.min(1,h*1.3)*(.6+.4*Math.sin(alt/90+t.p));
+    x.fillStyle=h>.6?'#ffe07a':h>.3?'#ff9a3d':'#ff5d47';x.beginPath();x.arc(t.x,t.y,t.r*H/520,0,7);x.fill();x.globalAlpha*=.2;x.beginPath();x.arc(t.x,t.y,t.r*H/130,0,7);x.fill();if(t.y<0)Object.assign(t,neu.funken(W,H),{y:H*1.02})}
+    const g=x.createLinearGradient(0,H,0,H*.6);g.addColorStop(0,'#ff5d4766');g.addColorStop(1,'#ff5d4700');x.globalAlpha=kraft;x.fillStyle=g;x.fillRect(0,H*.6,W,H*.4)},
+  lichter(W,H,d){x.globalCompositeOperation='lighter';x.fillStyle='#ffd9c2';for(const t of T){t.x+=t.v*d;if(t.x<-t.r)t.x=W+t.r;if(t.x>W+t.r)t.x=-t.r;x.globalAlpha=kraft*t.a*(.6+.4*Math.sin(alt/1500+t.p));x.beginPath();x.arc(t.x,t.y+Math.sin(alt/2500+t.p)*H*.04,t.r,0,7);x.fill()}},
+  blitze(W,H){x.globalCompositeOperation='lighter';T.forEach((t,i)=>{const w=Math.sin(alt/900*t.v+t.p)*.7,l=H*1.5,b=.07,g=x.createLinearGradient(t.x,0,t.x+Math.sin(w)*l,l);g.addColorStop(0,i%2?'#ff5d47aa':'#fff4ecaa');g.addColorStop(.8,'#ff5d4700');
+      x.globalAlpha=kraft*.55;x.fillStyle=g;x.beginPath();x.moveTo(t.x,-5);x.lineTo(t.x+Math.sin(w-b)*l,Math.cos(w-b)*l);x.lineTo(t.x+Math.sin(w+b)*l,Math.cos(w+b)*l);x.fill()});
+    if(alt>naechster){blitz=1;naechster=alt+R(750,1500)}                 // bewusst unter 1,5 Blitzen pro Sekunde und nie grellweiß
+    blitz*=.86;x.globalAlpha=kraft*blitz*.38;x.fillStyle='#fff4ec';x.fillRect(0,0,W,H)},
+  keiner(){}};
+function bild(t){requestAnimationFrame(bild);if($('buehne').hidden||t-alt<30)return;const d=Math.min(.1,(t-alt)/1000);alt=t;
+  const W=Math.round(c.clientWidth*.7),H=Math.round(c.clientHeight*.7);if(!W||!H)return;if(c.width!==W||c.height!==H){c.width=W;c.height=H;look=''}
+  const l=lookJetzt();if(l!==look&&(kraft<.05||!look)){look=l;T=Array.from({length:anzahl[l]},(_,i)=>neu[l](W,H,i))}
+  kraft+=((spielt&&l===look&&!ruhig.matches?1:0)-kraft)*.08;
+  x.globalCompositeOperation='source-over';x.globalAlpha=1;x.clearRect(0,0,W,H);if(kraft>.02)mal[look](W,H,d)}
+requestAnimationFrame(bild)}
 // ---------- Kamera ----------
 let hands, takt=null;
 let geladen=0;
@@ -295,7 +342,7 @@ async function hole(url){const a=await fetch(url);if(!a.ok)throw new Error(url+'
   for(;;){const{done,value}=await l.read();if(done)break;teile.push(value);n+=value.length;geladen+=value.length;hinweis(`Handerkennung wird geladen: ${(geladen/1e6).toFixed(0)} von 22 MB`)}
   const g=new Uint8Array(n);n=0;for(const t of teile){g.set(t,n);n+=t.length}return g}
 const hinweis=t=>$('hinweis').textContent=t;
-function stopp(text){strom?.getTracks().forEach(t=>t.stop());strom=null;takt?.terminate();takt=null;video.srcObject=null;cx.clearRect(0,0,cv.width,cv.height);ziel=hand=null;spur=[];teile=[];zeigGeste('');$('start').hidden=false;$('los').disabled=false;$('aus').hidden=true;if(text)hinweis(text)}
+function stopp(text){strom?.getTracks().forEach(t=>t.stop());strom=null;takt?.terminate();takt=null;video.srcObject=null;cx.clearRect(0,0,cv.width,cv.height);ziel=hand=null;erkenner.aus();wach=false;ladung=0;$('status').hidden=true;spur=[];teile=[];zeigGeste('');$('start').hidden=false;$('los').disabled=false;$('aus').hidden=true;if(text)hinweis(text)}
 $('aus').onclick=()=>stopp('Kamera ist aus.');
 $('los').onclick=async()=>{
   $('los').disabled=true;hinweis('Bitte die Kamera erlauben. Falls die Seite danach neu lädt, einfach noch einmal klicken.');
@@ -308,7 +355,7 @@ $('los').onclick=async()=>{
       const {HandLandmarker}=await import('./vision_bundle.js');
       const [,modell]=await Promise.all([hole('vision_wasm_internal.wasm')/* füllt den Zwischenspeicher und zeigt den Fortschritt */,hole('hand_landmarker.bin')]);
       hinweis('Handerkennung wird gestartet …');
-      hands=await HandLandmarker.createFromOptions({wasmLoaderPath:'vision_wasm_internal.js',wasmBinaryPath:'vision_wasm_internal.wasm'},{baseOptions:{modelAssetBuffer:modell,delegate:'CPU'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.5});}
+      hands=await HandLandmarker.createFromOptions({wasmLoaderPath:'vision_wasm_internal.js',wasmBinaryPath:'vision_wasm_internal.wasm'},{baseOptions:{modelAssetBuffer:modell,delegate:'CPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5});}
     if(!strom)return;
     $('start').hidden=true;$('aus').hidden=false;
     // Takt aus einem Worker, damit es auch weiterläuft, wenn ein anderes Fenster davor liegt
